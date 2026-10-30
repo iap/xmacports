@@ -136,18 +136,18 @@ expect_rc 1 "rejects Signed-off-by trailer" \
 # GitHub organization, so identity is decided on the ADDRESS. Only an address
 # the repository may credit passes. These run against the real checkout, so the
 # tracked .attribution-allow below is what the checker actually reads.
-printf 'x\n\nCo-authored-by: Hermes <iap@users.noreply.github.com>\n' \
+printf 'x\n\nCo-authored-by: iap <iap@users.noreply.github.com>\n' \
   > "$TMP/self-allowlisted.md"
 expect_rc 0 "accepts a self-credit listed in .attribution-allow" \
   sh "$CHECK" --message-file "$TMP/self-allowlisted.md"
 
-printf 'x\n\nCo-authored-by: Hermes <IAP@Users.NoReply.GitHub.com>\n' \
+printf 'x\n\nCo-authored-by: iap <IAP@Users.NoReply.GitHub.com>\n' \
   > "$TMP/self-case.md"
 expect_rc 0 "accepts a self-credit differing only in case" \
   sh "$CHECK" --message-file "$TMP/self-case.md"
 
 # One permitted trailer must not launder another alongside it.
-printf 'x\n\nCo-authored-by: Hermes <iap@users.noreply.github.com>\nCo-authored-by: Stranger <s@example.com>\n' \
+printf 'x\n\nCo-authored-by: iap <iap@users.noreply.github.com>\nCo-authored-by: Stranger <s@example.com>\n' \
   > "$TMP/mixed.md"
 expect_rc 1 "rejects a bad trailer even beside a permitted one" \
   sh "$CHECK" --message-file "$TMP/mixed.md"
@@ -160,7 +160,7 @@ printf 'x\n\nCo-authored-by: Evil <stranger@example.com> <iap@users.noreply.gith
 expect_rc 1 "rejects an unlisted address smuggled after a listed one" \
   sh "$CHECK" --message-file "$TMP/smuggle-a.md"
 
-printf 'x\n\nCo-authored-by: Hermes <iap@users.noreply.github.com> <stranger@example.com>\n' \
+printf 'x\n\nCo-authored-by: iap <iap@users.noreply.github.com> <stranger@example.com>\n' \
   > "$TMP/smuggle-b.md"
 expect_rc 1 "rejects an unlisted address before a listed one" \
   sh "$CHECK" --message-file "$TMP/smuggle-b.md"
@@ -180,11 +180,11 @@ printf 'x\n\nCo-authored-by: Evil <<stranger@example.com>>\n' \
 expect_rc 1 "rejects nested brackets" \
   sh "$CHECK" --message-file "$TMP/smuggle-e.md"
 
-printf 'x\n\nCo-authored-by: Hermes\n' > "$TMP/noaddr.md"
+printf 'x\n\nCo-authored-by: iap\n' > "$TMP/noaddr.md"
 expect_rc 1 "rejects a Co-authored-by with no address" \
   sh "$CHECK" --message-file "$TMP/noaddr.md"
 
-printf 'x\n\nCo-authored-by: Hermes <iap@users.noreply.github.com.evil.tld>\n' \
+printf 'x\n\nCo-authored-by: iap <iap@users.noreply.github.com.evil.tld>\n' \
   > "$TMP/lookalike.md"
 expect_rc 1 "rejects a lookalike domain" \
   sh "$CHECK" --message-file "$TMP/lookalike.md"
@@ -205,7 +205,7 @@ expect_rc 0 "ATTRIBUTION_ALLOWLIST permits an unlisted address" \
 # In MR CI the checkout IS the branch under review, so a file-sourced allowlist
 # would let an MR widen the policy and spend the credit in the same MR.
 if git -C "$ROOT" rev-parse --verify --quiet HEAD > /dev/null 2>&1; then
-  printf 'x\n\nCo-authored-by: Hermes <iap@users.noreply.github.com>\n' \
+  printf 'x\n\nCo-authored-by: iap <iap@users.noreply.github.com>\n' \
     > "$TMP/mr.md"
   expect_rc 2 "refuses when the MR target branch cannot be resolved" \
     env CI_MERGE_REQUEST_IID=42 \

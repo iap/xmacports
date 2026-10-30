@@ -141,7 +141,7 @@ _attr_build "$_scratch" || exit 2
 # at the end. A second pair, trailing text after the bracket, a nested bracket,
 # or a single unmatched bracket is malformed and rejected rather than guessed at.
 #
-# No brackets at all is legitimate ("Co-authored-by: Hermes"); the value is still
+# No brackets at all is legitimate ("Co-authored-by: iap"); the value is still
 # judged, never treated as an empty address that trivially matches.
 _attr_trailer_address() {
   # Two exhaustive shapes, and [^<>]* in both is what makes them exhaustive:
