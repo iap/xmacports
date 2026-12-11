@@ -41,7 +41,7 @@ for f in \
   "$DOTFILES/.bashrc" \
   "$DOTFILES/.profile" \
   "$DOTFILES/shared/platform.sh" \
-  "$DOTFILES/.zshrc.d/prompt.sh" \
+  "$DOTFILES/shared/prompt.sh" \
   "$DOTFILES/shared/functions.sh" \
   "$DOTFILES/shared/aliases.sh"; do
   check "exists: $(basename $f)" test -f "$f"
@@ -52,7 +52,7 @@ echo "2. Syntax"
 for f in \
   "$DOTFILES/.zshrc" \
   "$DOTFILES/.zprofile" \
-  "$DOTFILES/.zshrc.d/prompt.sh"; do
+  "$DOTFILES/shared/prompt.sh"; do
   check "zsh syntax: $(basename $f)" zsh -n "$f"
 done
 for f in \
