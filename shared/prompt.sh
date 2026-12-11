@@ -76,7 +76,13 @@ git_prompt_info() {
     return
   fi
   local result=" (${info})"
-  echo "$result" > "$cache_file" 2> /dev/null
+  # Publish atomically: another shell in the same directory (tmux pane, split
+  # terminal) may be reading the cache while this one writes, and a plain
+  # truncate-and-write lets it read a half-written file.
+  local tmp_cache="${cache_file}.$$"
+  if echo "$result" > "$tmp_cache" 2> /dev/null; then
+    mv -f "$tmp_cache" "$cache_file" 2> /dev/null || rm -f "$tmp_cache" 2> /dev/null
+  fi
   echo "$result"
 }
 
@@ -112,11 +118,14 @@ if [[ -n "${ZSH_VERSION:-}" ]]; then
   # renderer expands $(short_pwd)/$(git_prompt_info) eagerly, and the result
   # contains no live substitution, so a one-shot assignment freezes the prompt
   # at the startup directory and its git branch forever.
-  precmd() {
+  # Appended to precmd_functions rather than defining a plain precmd(): a plain
+  # function replaces an earlier hook, and a later hook replaces it in turn.
+  _dotfiles_precmd() {
     _prompt_last_exit=$?
-    [[ $COLUMNS -gt 80 && -t 1 ]] && echo
+    [[ ${COLUMNS:-0} -gt 80 && -t 1 ]] && echo
     PROMPT="$(_prompt_render_zsh "$_prompt_last_exit")"
   }
+  precmd_functions+=(_dotfiles_precmd)
   _prompt_last_exit=0
   PROMPT="$(_prompt_render_zsh 0)"
 elif [[ -n "${BASH_VERSION:-}" ]]; then

@@ -98,6 +98,7 @@ echo
 #    eagerly, so prompt.sh must leave the option off even if it was on.
 echo "5. Prompt output is not re-expanded as code"
 check "prompt.sh leaves PROMPT_SUBST off" zsh -c 'setopt PROMPT_SUBST; source "$DOTFILES_ROOT/shared/prompt.sh"; [[ -o promptsubst ]] && exit 1 || exit 0'
+check "prompt.sh appends its precmd hook instead of replacing precmd" zsh -c 'precmd(){ marker=1; }; source "$DOTFILES_ROOT/shared/prompt.sh"; (( ${precmd_functions[(I)_dotfiles_precmd]} )) && precmd && [[ ${marker:-} = 1 ]]'
 echo
 
 if [ "$FAILED" -gt 0 ]; then
