@@ -108,7 +108,7 @@ fetch() {
   _f_url="$1"
   _f_dest="$2"
   _f_label="$3"
-  if curl -fsS -H "PRIVATE-TOKEN: ${TOKEN}" -H "Authorization: Bearer ***" \
+  if curl -fsS -H "PRIVATE-TOKEN: ${TOKEN}" -H "Authorization: Bearer ${TOKEN}" \
     "$_f_url" -o "$_f_dest" 2> "$err_auth"; then
     return 0
   fi
