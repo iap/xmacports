@@ -135,7 +135,7 @@ fi
 
 # ---- H: zsh HISTORY_IGNORE is a single glob, not newlines ----
 echo "H zsh HISTORY_IGNORE single glob:"
-if grep -q 'HISTORY_IGNORE="(${HISTORY_IGNORE:+$HISTORY_IGNORE|}export \*|secret \*|\*TOKEN\*|\*SECRET\*|\*API_KEY\*)"' "$DOTFILES_ROOT/shared/aliases.sh"; then
+if grep -q 'HISTORY_IGNORE="export \*|secret \*|\*TOKEN\*|\*SECRET\*|\*API_KEY\*"' "$DOTFILES_ROOT/shared/aliases.sh"; then
   ok "HISTORY_IGNORE is a single-line glob"
 else
   bad "HISTORY_IGNORE still malformed"

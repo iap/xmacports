@@ -41,12 +41,13 @@ if [[ -n "${BASH_VERSION:-}" ]]; then
 elif [[ -n "${ZSH_VERSION:-}" ]]; then
   setopt HIST_IGNORE_SPACE
   setopt EXTENDED_GLOB
-  HISTORY_IGNORE="(${HISTORY_IGNORE:+$HISTORY_IGNORE|}export *|secret *|*TOKEN*|*SECRET*|*API_KEY*)"
+  HISTORY_IGNORE="export *|secret *|*TOKEN*|*SECRET*|*API_KEY*"
 fi
 
-# mask a value for safe display: prefix+tail only for token-shaped (long)
-# values. Short values are hidden entirely — prefix+tail would reconstruct
-# most or all of them.
+# mask a value for safe display: reveal grows with length. Short values are
+# hidden entirely — prefix+tail would reconstruct most or all of them. Medium
+# values show 2+2 (half the value stays hidden); long token-shaped values
+# show the conventional 4+4.
 mask() {
   local v="${1:-}"
   if [ -z "$v" ]; then
@@ -55,6 +56,10 @@ mask() {
   fi
   if [[ ${#v} -le 8 ]]; then
     echo "****"
+    return
+  fi
+  if [[ ${#v} -le 16 ]]; then
+    printf '%s****...****%s\n' "${v:0:2}" "${v: -2}"
     return
   fi
   local prefix="${v:0:4}"
