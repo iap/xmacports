@@ -185,12 +185,20 @@ if [ -d "${XDG_RUNTIME_DIR:-/tmp}/.dotfiles-secrets-encrypt.lockdir" ]; then
   _LOCKDIR_BACKUP="${XDG_RUNTIME_DIR:-/tmp}/.dotfiles-secrets-encrypt.lockdir.bak"
   mv "${XDG_RUNTIME_DIR:-/tmp}/.dotfiles-secrets-encrypt.lockdir" "$_LOCKDIR_BACKUP"
 fi
-check "secrets_encrypt uses fixed lockdir path, not \$\$-based path" bash -c '
+# The old assertion only checked that a $$-named path did not exist, so it
+# passed even if none of the locking code ran. Assert the actual contract: the
+# fixed lockdir is HELD while sops runs and RELEASED afterwards.
+check "the encrypt lock is held during sops and released after" bash -c '
   source "$DOTFILES_ROOT/shared/secrets.sh"
-  _sops_available() { return 0; }
-  _sops_encrypt() { return 0; }
-  secrets_encrypt >/dev/null 2>&1 || true
-  [ ! -d "/tmp/.dotfiles-secrets-encrypt-$$" ]
+  _plain="$(mktemp)"; _enc="$(mktemp)"; _marker="$(mktemp)"
+  _SECRETS_PLAIN_FILE="$_plain"; _SECRETS_ENC_FILE="$_enc"
+  _lockdir="${XDG_RUNTIME_DIR:-/tmp}/.dotfiles-secrets-encrypt.lockdir"
+  sops() { [ -d "$_lockdir" ] && printf held > "$_marker"; return 0; }
+  _sops_encrypt >/dev/null 2>&1
+  _rc=$?
+  [ "$_rc" -eq 0 ] || exit 1
+  [ "$(cat "$_marker")" = held ] || exit 2
+  [ ! -d "$_lockdir" ] || exit 3
 '
 # _sops_encrypt installs an EXIT trap for its lock and used to clear it with
 # `trap - EXIT`, deleting whatever trap the interactive shell already had.

@@ -7,16 +7,32 @@ FAILED=0
 
 echo ""
 echo "1. Platform Detection Tests"
-if [[ "$(uname -s)" == "Darwin" ]]; then
-  echo "   - is_macos: PASS (true on macOS)"
-else
-  echo "   - is_macos: SKIP (false on non-macOS)"
-fi
-if [[ "$(uname -s)" == "Linux" ]]; then
-  echo "   - is_linux: PASS (true on Linux)"
-else
-  echo "   - is_linux: PASS (false on non-Linux)"
-fi
+# Call the REAL functions from platform.sh and compare with uname, instead of
+# echoing PASS for a hand-written comparison that never touches the code.
+_os="$(uname -s)"
+_is_macos=$(bash -c "source '$DOTFILES_ROOT/shared/platform.sh'; is_macos && echo 1 || echo 0")
+_is_linux=$(bash -c "source '$DOTFILES_ROOT/shared/platform.sh'; is_linux && echo 1 || echo 0")
+_check_platform() { # name expected actual
+  if [[ "$2" == "$3" ]]; then
+    echo "   - PASS: $1 ($3)"
+  else
+    echo "   - FAIL: $1 (got $3, want $2)"
+    FAILED=$((FAILED + 1))
+  fi
+}
+case "$_os" in
+  Darwin)
+    _check_platform is_macos 1 "$_is_macos"
+    _check_platform is_linux 0 "$_is_linux"
+    ;;
+  Linux)
+    _check_platform is_linux 1 "$_is_linux"
+    _check_platform is_macos 0 "$_is_macos"
+    ;;
+  *)
+    echo "   - SKIP: platform $_os not covered"
+    ;;
+esac
 
 echo ""
 echo "2. False Positive Prevention"
