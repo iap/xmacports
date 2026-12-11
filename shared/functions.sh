@@ -85,7 +85,7 @@ context() {
 }
 
 showfile() {
-  local file="$1"
+  local file="${1:-}"
   if [ -z "$file" ] || [ ! -f "$file" ]; then
     echo "Usage: showfile <filename>"
     return 1
@@ -129,7 +129,7 @@ envinfo() {
   else
     echo "OS: $(uname -sr)"
   fi
-  echo "SHELL: $SHELL"
+  echo "SHELL: ${SHELL:-}"
   echo "GIT: $(git --version 2> /dev/null | cut -d' ' -f3 || echo 'not bootstrapped')"
 }
 

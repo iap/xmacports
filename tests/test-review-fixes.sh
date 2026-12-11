@@ -68,6 +68,12 @@ git symbolic-ref HEAD refs/heads/main
 mkdir -p .githooks
 cp "$HOOK" .githooks/pre-push
 chmod +x .githooks/pre-push
+# The hook refuses to run without the guard (cannot-run is a refusal), so a
+# fixture that copies only the hook would test a configuration the repo never
+# ships.
+mkdir -p scripts
+cp "$DOTFILES_ROOT/scripts/guard-default-branch" scripts/guard-default-branch
+chmod +x scripts/guard-default-branch
 git config core.hooksPath .githooks
 git commit -q --allow-empty -m x
 git push -q -u origin main 2> /dev/null

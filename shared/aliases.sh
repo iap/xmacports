@@ -63,6 +63,8 @@ mask() {
     return
   fi
   local prefix="${v:0:4}"
-  local tail="${v: -4}"
+  # ${#v}-4, not ${v: -4}: a negative substring offset is a bash 4.2 feature and
+  # macOS ships bash 3.2.
+  local tail="${v:${#v}-4}"
   printf '%s****...****%s\n' "$prefix" "$tail"
 }

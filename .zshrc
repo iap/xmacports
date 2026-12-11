@@ -70,7 +70,9 @@ setopt EXTENDED_HISTORY
 setopt CORRECT
 setopt COMPLETE_IN_WORD
 setopt ALWAYS_TO_END
-setopt PROMPT_SUBST
+# PROMPT_SUBST is deliberately NOT set. shared/prompt.sh builds the prompt
+# eagerly in precmd, so re-expanding it would execute $(...) embedded in a
+# directory or branch name - both are attacker-influenced strings.
 unsetopt BEEP
 unsetopt FLOW_CONTROL
 

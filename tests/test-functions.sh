@@ -266,9 +266,10 @@ echo "8. ZSH prompt"
 check "zsh PROMPT tracks cwd across cd" zsh -c '
   source "'"$DOTFILES"'/shared/functions.sh"
   source "'"$DOTFILES"'/shared/prompt.sh"
-  cd /tmp && precmd
+  _run_precmd() { local _h; for _h in $precmd_functions; do $_h; done; }
+  cd /tmp && _run_precmd
   case "$PROMPT" in *"/tmp"*) ;; *) exit 1 ;; esac
-  cd / && precmd
+  cd / && _run_precmd
   case "$PROMPT" in *"/tmp"*) exit 1 ;; esac
   exit 0
 '
@@ -285,6 +286,12 @@ check "git_prompt_info returns branch in git repo" zsh -c '
   out=$(git_prompt_info)
   rm -rf /tmp/dotfiles-test-$$
   [[ "$out" == *"main"* || "$out" == *"master"* || -n "$out" ]]
+'
+# PS1 is fully expanded when assigned; bash's promptvars would re-expand it and
+# execute $(...) taken from a directory or branch name.
+check "prompt.sh leaves bash promptvars off" bash -c '
+  source "'"$DOTFILES"'/shared/prompt.sh"
+  shopt -q promptvars && exit 1 || exit 0
 '
 echo
 
@@ -319,6 +326,57 @@ check "mask reports empty input" bash -c '
   [ "$(mask)" = "(empty)" ]
 '
 echo
+
+# The env.d module must add each existing directory exactly once and skip the
+# missing ones. The old guard tested only ~/.local/bin, so with it absent the
+# module prepended all three paths, existing or not, after platform.sh deduped.
+check "user-local-bin adds only existing dirs, once each" bash -c '
+  HOME="$(mktemp -d)"
+  mkdir -p "$HOME/bin"
+  # An earlier check may have loaded the module into the parent environment.
+  unset DOTFILES_USER_LOCAL_BIN_LOADED
+  PATH=/usr/bin:/bin
+  source "'"$DOTFILES"'/shared/platform.sh"
+  source "'"$DOTFILES"'/.config/env.d/user-local-bin.sh"
+  case ":$PATH:" in *":$HOME/bin:"*) ;; *) exit 1 ;; esac
+  [ "$(printf "%s\n" "$PATH" | tr ":" "\n" | grep -cx "$HOME/bin")" -eq 1 ] || exit 2
+  case ":$PATH:" in *"$HOME/.local/bin:"*) exit 3 ;; esac
+  rm -rf "$HOME"
+'
+
+# envinfo must survive a caller's set -u when SHELL is not exported.
+check "envinfo is safe under set -u when SHELL is unset" bash -c '
+  unset SHELL
+  set -u
+  source "'"$DOTFILES"'/shared/functions.sh"
+  envinfo > /dev/null
+'
+
+# A live SSH agent the user configured must win over gpg-agent; gpg's socket is
+# only a fallback. gpgconf is stubbed and the sockets are real socket files.
+check "platform.sh keeps a live configured SSH agent" bash -c '
+  _d="$(mktemp -d)"
+  python3 -c "import socket; s=socket.socket(socket.AF_UNIX); s.bind(\"$_d/ours\")"
+  python3 -c "import socket; s=socket.socket(socket.AF_UNIX); s.bind(\"$_d/gpg\")"
+  gpgconf() { echo "$_d/gpg"; }
+  export SSH_AUTH_SOCK="$_d/ours"
+  source "'"$DOTFILES"'/shared/platform.sh"
+  [ "$SSH_AUTH_SOCK" = "$_d/ours" ]
+  _rc=$?
+  rm -rf "$_d"
+  exit $_rc
+'
+check "platform.sh falls back to the gpg socket when SSH_AUTH_SOCK is unset" bash -c '
+  _d="$(mktemp -d)"
+  python3 -c "import socket; s=socket.socket(socket.AF_UNIX); s.bind(\"$_d/gpg\")"
+  gpgconf() { echo "$_d/gpg"; }
+  unset SSH_AUTH_SOCK
+  source "'"$DOTFILES"'/shared/platform.sh"
+  [ "$SSH_AUTH_SOCK" = "$_d/gpg" ]
+  _rc=$?
+  rm -rf "$_d"
+  exit $_rc
+'
 
 TOTAL=$((PASSED + FAILED))
 echo "────────────────────────────────"

@@ -63,7 +63,11 @@ fi
 # --- GPG agent SSH socket ---
 if has_cmd gpgconf; then
   _gpg_ssh_socket=$(gpgconf --list-dirs agent-ssh-socket 2> /dev/null)
-  if [[ -n "$_gpg_ssh_socket" ]] && [[ -S "$_gpg_ssh_socket" ]]; then
+  # Only a FALLBACK: an agent the user already configured (ssh-agent,
+  # 1Password/Secretive, the Windows agent relay in WSL) must not be silently
+  # replaced just because gpg-agent also offers an SSH socket.
+  if [[ -n "$_gpg_ssh_socket" ]] && [[ -S "$_gpg_ssh_socket" ]] &&
+    { [[ -z "${SSH_AUTH_SOCK:-}" ]] || [[ ! -S "${SSH_AUTH_SOCK:-}" ]]; }; then
     export SSH_AUTH_SOCK="$_gpg_ssh_socket"
   fi
   unset _gpg_ssh_socket
@@ -218,3 +222,8 @@ path_prepend_if_present "$HOME/.local/share/mise/shims"
 
 path_dedupe
 export PATH
+
+# Do not leak loop and scratch variables into the interactive session: `dir`
+# and `p` are generic names that can clobber a user variable, and the rest are
+# recomputed on the next load.
+unset dir p MAKE_JOBS GPG_TTY_VALUE 2> /dev/null || true

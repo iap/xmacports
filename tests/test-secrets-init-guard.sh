@@ -111,6 +111,23 @@ else
 fi
 echo
 
+# --- (d) no age line: explain, do not die silently ---------------------------
+echo "(d) policy without an age recipient"
+D="$TMP/d"
+mkdir -p "$D"
+printf 'creation_rules:\n  - path_regex: secrets/[^.]*\\.yaml$\n' > "$D/.sops.yaml"
+if run_guard "$D"; then
+  fail "a policy with no age recipient unexpectedly succeeded"
+else
+  pass "a policy with no age recipient is refused"
+fi
+if grep -q "Failed to update public key" "$D/out.txt"; then
+  pass "the refusal explains that the key could not be written"
+else
+  fail "the failure was silent: [$(cat "$D/out.txt")]"
+fi
+echo
+
 echo "────────────────────────────────"
 echo "Total: $((PASSED + FAILED))  Passed: $PASSED  Failed: $FAILED"
 [ "$FAILED" -eq 0 ] && echo "✅ All secrets-init guard tests passed!" && exit 0 || {

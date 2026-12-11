@@ -163,23 +163,20 @@ fi
 echo
 
 echo "8. secrets_decrypt atomicity"
-_SECRETS_BACKUP=""
-if [ -f "$DOTFILES_ROOT/secrets/secrets.yaml" ]; then
-  _SECRETS_BACKUP="$DOTFILES_ROOT/secrets/secrets.yaml.bak"
-  cp "$DOTFILES_ROOT/secrets/secrets.yaml" "$_SECRETS_BACKUP"
-fi
-printf 'test-content' > "$DOTFILES_ROOT/secrets/secrets.yaml"
+# Run against a COPY in a temp dir: this used to write over the operator's real
+# decrypted store and restore it only on the success path, so an interrupt left
+# 'test-content' in place with the .bak as the only recovery.
 check "secrets_decrypt does not clobber plaintext when _sops_decrypt fails" bash -c '
+  _tmp="$(mktemp -d)"
+  trap "rm -rf \"$_tmp\"" EXIT
+  mkdir -p "$_tmp/secrets"
   source "$DOTFILES_ROOT/shared/secrets.sh"
+  _SECRETS_PLAIN_FILE="$_tmp/secrets/secrets.yaml"
+  printf "test-content" > "$_SECRETS_PLAIN_FILE"
   _sops_decrypt() { return 1; }
   secrets_decrypt >/dev/null 2>&1 || true
-  [ "$(cat "$DOTFILES_ROOT/secrets/secrets.yaml")" = "test-content" ]
+  [ "$(cat "$_SECRETS_PLAIN_FILE")" = "test-content" ]
 '
-if [ -n "$_SECRETS_BACKUP" ]; then
-  mv -f "$_SECRETS_BACKUP" "$DOTFILES_ROOT/secrets/secrets.yaml"
-else
-  rm -f "$DOTFILES_ROOT/secrets/secrets.yaml"
-fi
 echo
 
 echo "9. secrets_encrypt locking"
@@ -194,6 +191,25 @@ check "secrets_encrypt uses fixed lockdir path, not \$\$-based path" bash -c '
   _sops_encrypt() { return 0; }
   secrets_encrypt >/dev/null 2>&1 || true
   [ ! -d "/tmp/.dotfiles-secrets-encrypt-$$" ]
+'
+# _sops_encrypt installs an EXIT trap for its lock and used to clear it with
+# `trap - EXIT`, deleting whatever trap the interactive shell already had.
+check "a pre-existing EXIT trap survives _sops_encrypt" bash -c '
+  source "$DOTFILES_ROOT/shared/secrets.sh"
+  sops() { return 0; }
+  _tmp="$(mktemp -d "${TMPDIR:-/tmp}/trap-test.XXXXXX")"
+  _SECRETS_PLAIN_FILE="$_tmp/plain"
+  : > "$_SECRETS_PLAIN_FILE"
+  _SECRETS_ENC_FILE="$_tmp/enc"
+  trap "echo preserved" EXIT
+  _sops_encrypt >/dev/null 2>&1
+  _rc=$?
+  rm -rf "$_tmp"
+  [ "$_rc" -eq 0 ] || exit 2
+  case "$(trap -p EXIT)" in
+    *preserved*) exit 0 ;;
+    *) exit 1 ;;
+  esac
 '
 if [ -n "$_LOCKDIR_BACKUP" ]; then
   mv -f "$_LOCKDIR_BACKUP" "${XDG_RUNTIME_DIR:-/tmp}/.dotfiles-secrets-encrypt.lockdir"

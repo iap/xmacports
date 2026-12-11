@@ -71,8 +71,12 @@ if [ -x "$_guard" ]; then
 elif [ -x "$(dirname "$0")/guard-default-branch" ]; then
   "$(dirname "$0")/guard-default-branch" "$_push_lines" "$remote" || exit 1
 else
-  echo "WARNING: default-branch guard not found at $_guard" >&2
-  echo "         continuing without it - do not push to the default branch." >&2
+  # Fail CLOSED, like every other gate here. With a single remote the mirror
+  # guard below exits 0, so a warning-only path would enforce nothing at all.
+  echo "ERROR: default-branch guard not found at $_guard" >&2
+  echo "       A guard that cannot run must not read as one that passed." >&2
+  echo "       Restore scripts/guard-default-branch, or override with: git push --no-verify" >&2
+  exit 1
 fi
 
 # --- 2. mirror guard --------------------------------------------------------

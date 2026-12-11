@@ -14,7 +14,7 @@ configure_headless_gpg_agent() {
   local gpg_conf="${GNUPGHOME:-$HOME/.gnupg}/gpg-agent.conf"
 
   # Pinentry is handled by bin/pinentry-fallback (the only pinentry path
-  # sanctioned by MANUAL.md). It resolves the correct binary at runtime via
+  # sanctioned by CONTRIBUTING.md). It resolves the correct binary at runtime via
   # command -v / file checks, so we must NOT hardcode a pinentry-program
   # line here (that would break cross-platform and override the tracked conf).
   # Just ensure the agent is running with ssh support enabled.

@@ -78,7 +78,7 @@ echo
 echo "3. Environment built under zsh"
 check "XDG_CONFIG_HOME set" [ -n "${XDG_CONFIG_HOME:-}" ]
 check "PATH built and non-empty" [ -n "${PATH:-}" ]
-# mise is optional (per MANUAL.md). platform.sh only prepends shims when mise
+# mise is optional: platform.sh only prepends shims when mise
 # exists, so assert shims are present ONLY if mise is installed; a mise-less
 # environment with no shim dir is the expected, correct state — not a failure.
 if command -v mise > /dev/null 2>&1; then
@@ -93,6 +93,14 @@ echo
 echo "4. zsh prompt renderer executes"
 _check_render=$(_prompt_render_zsh 0 2> /dev/null)
 check "_prompt_render_zsh returns a prompt string" [ -n "$_check_render" ]
+echo
+
+# 5. The prompt must never be re-expanded at display time. PROMPT_SUBST would
+#    run $(...) embedded in a directory or branch name; the renderer expands
+#    eagerly, so prompt.sh must leave the option off even if it was on.
+echo "5. Prompt output is not re-expanded as code"
+check "prompt.sh leaves PROMPT_SUBST off" zsh -c 'setopt PROMPT_SUBST; source "$DOTFILES_ROOT/shared/prompt.sh"; [[ -o promptsubst ]] && exit 1 || exit 0'
+check "prompt.sh appends its precmd hook instead of replacing precmd" zsh -c 'precmd(){ marker=1; }; source "$DOTFILES_ROOT/shared/prompt.sh"; (( ${precmd_functions[(I)_dotfiles_precmd]} )) && precmd && [[ ${marker:-} = 1 ]]'
 echo
 
 if [ "$FAILED" -gt 0 ]; then

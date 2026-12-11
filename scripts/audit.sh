@@ -239,10 +239,13 @@ if [ -d "$dotfiles_dir" ]; then
   esac
   if [ $((mode % 10 & 2)) -ne 0 ]; then other_write="yes"; fi
   if [ $(((mode / 10) % 10 & 2)) -ne 0 ]; then group_write="yes"; fi
-  if [ "$owner" = "$USER" ] && [ "$group_write" != "yes" ] && [ "$other_write" != "yes" ]; then
-    echo "✅ $dotfiles_dir owned by $USER and not group/world-writable"
+  # USER is not exported everywhere (containers, cron, sudo -u); under set -u a
+  # bare $USER aborts the audit before its summary.
+  _audit_user="${USER:-$(id -un)}"
+  if [ "$owner" = "$_audit_user" ] && [ "$group_write" != "yes" ] && [ "$other_write" != "yes" ]; then
+    echo "✅ $dotfiles_dir owned by $_audit_user and not group/world-writable"
   else
-    echo "⚠️  $dotfiles_dir ownership/perms ($owner, $perm) should be owned by $USER and not group/world-writable"
+    echo "⚠️  $dotfiles_dir ownership/perms ($owner, $perm) should be owned by $_audit_user and not group/world-writable"
     _audit_fail=$((_audit_fail + 1))
   fi
 else

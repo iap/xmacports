@@ -109,7 +109,7 @@ cp examples/allowed-signers-example   "$HOME/.ssh/allowed_signers"
 
 ## bin/ helpers
 
-Small utilities expected on `PATH` (linked by bootstrap when `DOTFILES_ENABLE_*` is set):
+Small utilities linked into `~/bin` by bootstrap and expected on `PATH`:
 
 | Helper | Purpose |
 |--------|---------|
@@ -121,7 +121,7 @@ Small utilities expected on `PATH` (linked by bootstrap when `DOTFILES_ENABLE_*`
 
 ## Opt-in env modules
 
-Files in `.config/env.d/` are sourced by `shared/platform.sh` when present:
+Files in `.config/env.d/` are sourced by `.bashrc` and `.zshrc` when present:
 
 | Module | Purpose |
 |--------|---------|

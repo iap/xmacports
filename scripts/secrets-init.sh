@@ -64,7 +64,7 @@ else
       # Strip inline comments first so a key merely named in a comment is not
       # counted. Refuse rather than rewrite a multi-recipient file; add a key
       # explicitly with `sops updatekeys`.
-      _recipient_count=$(grep -E '^[[:space:]]*age:' "$SOPS_YAML" 2> /dev/null | sed 's/#.*//' | grep -oE 'age1[0-9a-z]+' | wc -l | tr -d ' ')
+      _recipient_count=$(grep -E '^[[:space:]]*age:' "$SOPS_YAML" 2> /dev/null | sed 's/#.*//' | grep -oE 'age1[0-9a-z]+' | wc -l | tr -d ' ') || true
       if [ "${_recipient_count:-0}" -gt 1 ]; then
         echo "❌ $SOPS_YAML lists $_recipient_count age recipients; refusing to" >&2
         echo "   overwrite them. Add the new key with: sops updatekeys $SECRETS_ENC" >&2

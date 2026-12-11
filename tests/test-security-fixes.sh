@@ -158,6 +158,52 @@ if [[ -f "$gitignore" ]]; then
   fi
 fi
 
+# ---------------------------------------------------------------------------
+# 8. pre-commit must scan a staged file whose NAME contains a newline.
+#    Regression: the hook read `git diff --name-only` line by line, so a path
+#    git C-quotes ("x\nid_rsa") matched no name pattern, and the per-file
+#    content scan received the quoted string and inspected nothing. A private
+#    key staged under such a name committed cleanly.
+# ---------------------------------------------------------------------------
+if [[ -f "$precommit" ]]; then
+  _nl_tmp="$(mktemp -d "${TMPDIR:-/tmp}/precommit-nl.XXXXXX")"
+  _nl_rc=0
+  (
+    cd "$_nl_tmp" || exit 1
+    git init -q
+    git config user.email t@example.com
+    git config user.name T
+    git config commit.gpgsign false
+    mkdir -p .githooks
+    cp "$precommit" .githooks/pre-commit
+    chmod +x .githooks/pre-commit
+    git config core.hooksPath .githooks
+    _nl_name=$'x\nid_rsa'
+    # The header is ASSEMBLED, not written literally: this file is committed
+    # through the very hook it tests, and a literal header would (correctly)
+    # be rejected by the content scan.
+    printf -- '-----BEGIN %s PRIVATE KEY-----\nAAAA\n-----END %s PRIVATE KEY-----\n' OPENSSH OPENSSH > "$_nl_name"
+    git add -- "$_nl_name"
+    git commit -qm probe
+  ) > /dev/null 2>&1 || _nl_rc=$?
+  # Control: the same hook must reject the key under a normal name. Without
+  # this, a hook that never ran would look the same as one that blocked.
+  _ctl_rc=0
+  (
+    cd "$_nl_tmp" || exit 1
+    git reset -q
+    printf -- '-----BEGIN %s PRIVATE KEY-----\nAAAA\n-----END %s PRIVATE KEY-----\n' OPENSSH OPENSSH > id_rsa
+    git add id_rsa
+    git commit -qm control
+  ) > /dev/null 2>&1 || _ctl_rc=$?
+  rm -rf "$_nl_tmp"
+  if [[ "$_nl_rc" -ne 0 && "$_ctl_rc" -ne 0 ]]; then
+    pass "pre-commit rejects a private key staged under a newline-containing name"
+  else
+    fail "pre-commit let a private key through under a newline-containing name (newline rc=$_nl_rc, control rc=$_ctl_rc)"
+  fi
+fi
+
 echo
 echo "Security-fix verification: $PASS passed, $FAIL failed."
 [[ "$FAIL" -eq 0 ]] && exit 0 || exit 1

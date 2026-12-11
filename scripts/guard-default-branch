@@ -31,7 +31,12 @@ remote=$2
 # --------------------------------------------------------------------------
 # The remote the current branch tracks is preferred below, so a mirror's HEAD
 # can never decide what the default branch is.
-_auth_hint=$(git config "branch.$(git symbolic-ref --quiet --short HEAD 2> /dev/null | sed "s|^[^/]*/||").remote" 2> /dev/null || true)
+#
+# The branch name is used WHOLE: branch.<name>.remote is keyed by the full
+# name, so stripping the first path segment turned feat/x into x and consulted
+# branch.x.remote - a different branch's remote, or nothing at all.
+_cur_branch=$(git symbolic-ref --quiet --short HEAD 2> /dev/null || true)
+_auth_hint=$(git config "branch.${_cur_branch}.remote" 2> /dev/null || true)
 [ -n "$_auth_hint" ] || _auth_hint=origin
 _dfb=""
 # Prefer the authoritative remote's HEAD, then any other remote, rather than
@@ -40,7 +45,11 @@ _dfb=""
 for _r in "$_auth_hint" $(git remote 2> /dev/null); do
 	[ -n "$_r" ] || continue
 	if _dfb=$(git symbolic-ref --quiet --short "refs/remotes/$_r/HEAD" 2> /dev/null); then
-		_dfb=${_dfb##*/}
+		# --short prints "<remote>/<branch>". Strip exactly that prefix.
+		# ${_dfb##*/} kept only the LAST segment, so origin/release/1.x
+		# became 1.x - not a branch name, so the default-branch rule never
+		# matched and a direct update was allowed.
+		_dfb=${_dfb#"$_r"/}
 		break
 	fi
 	_dfb=""
@@ -53,11 +62,25 @@ if [ -z "$_dfb" ]; then
 		fi
 	done
 fi
-[ -n "$_dfb" ] || exit 0
+if [ -z "$_dfb" ]; then
+	# No remote HEAD and no local main/master/trunk. The old code exited 0
+	# silently, skipping BOTH rules. Say so and keep enforcing the rule that
+	# does not need the name: a guard that cannot run part of its policy must
+	# not look like one that passed all of it.
+	echo "WARNING: cannot determine the default branch; a direct push to it" >&2
+	echo "         cannot be recognised by name. The rewrite rule still applies." >&2
+fi
 
 # The authoritative remote is the one the default branch tracks. With a single
 # remote there is no ambiguity, so that remote is authoritative by definition.
 _auth=$(git config "branch.$_dfb.remote" 2>/dev/null || true)
+if [ -n "$_auth" ] && ! git remote 2> /dev/null | grep -qxF -- "$_auth"; then
+	# "." (local tracking), a URL, or a stale/hand-edited name are valid git
+	# config that name no remote. Treat them as unknown: otherwise every named
+	# remote compared against such a value looked like a mirror and was exempt
+	# from both rules.
+	_auth=""
+fi
 if [ -z "$_auth" ]; then
 	if [ "$(git remote | grep -c .)" = "1" ]; then
 		_auth=$(git remote)

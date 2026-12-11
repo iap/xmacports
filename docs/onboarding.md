@@ -102,7 +102,6 @@ make verify        # audit + structural
 
 | Problem | Solution |
 |---------|----------|
-| `make test` fails on test-functions.sh | Pre-existing failure (git_prompt_info) — not your concern |
 | `git commit` fails "gpg failed to sign" | Check `git config gpg.format` and `user.signingkey` |
 | `make shellcheck` not found | Install via `mise install` or package manager |
 | Pre-commit hook rejects `*.asc` | Whitelist the specific path in `.githooks/pre-commit` |

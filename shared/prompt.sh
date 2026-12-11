@@ -18,7 +18,9 @@ short_pwd() {
   local pwd_length=25
   local current_pwd="${PWD/#$HOME/~}"
   if [[ ${#current_pwd} -gt $pwd_length ]]; then
-    echo "...${current_pwd: -$pwd_length}"
+    # ${#current_pwd}-N, not ${current_pwd: -N}: a negative substring offset is
+    # a bash 4.2 feature and macOS ships bash 3.2.
+    echo "...${current_pwd:${#current_pwd}-$pwd_length}"
   else
     echo "$current_pwd"
   fi
@@ -74,7 +76,13 @@ git_prompt_info() {
     return
   fi
   local result=" (${info})"
-  echo "$result" > "$cache_file" 2> /dev/null
+  # Publish atomically: another shell in the same directory (tmux pane, split
+  # terminal) may be reading the cache while this one writes, and a plain
+  # truncate-and-write lets it read a half-written file.
+  local tmp_cache="${cache_file}.$$"
+  if echo "$result" > "$tmp_cache" 2> /dev/null; then
+    mv -f "$tmp_cache" "$cache_file" 2> /dev/null || rm -f "$tmp_cache" 2> /dev/null
+  fi
   echo "$result"
 }
 
@@ -98,20 +106,33 @@ _prompt_render_bash() {
 # --- wire it up per shell ---
 
 if [[ -n "${ZSH_VERSION:-}" ]]; then
+  # The renderer below expands the prompt eagerly, so the prompt string is
+  # final text. PROMPT_SUBST would re-expand it at display time and execute
+  # $(...) embedded in a directory or git branch name - both are strings an
+  # attacker can control. Unset here as well as in .zshrc because .zshrc sets
+  # its options AFTER sourcing this file, so a re-added `setopt` must not win.
+  unsetopt PROMPT_SUBST 2> /dev/null
   autoload -Uz colors 2> /dev/null && colors
   RPROMPT='%F{cyan}%D{%H:%M}%f'
   # PROMPT must be REBUILT every prompt, not assigned once at load: the
   # renderer expands $(short_pwd)/$(git_prompt_info) eagerly, and the result
   # contains no live substitution, so a one-shot assignment freezes the prompt
   # at the startup directory and its git branch forever.
-  precmd() {
+  # Appended to precmd_functions rather than defining a plain precmd(): a plain
+  # function replaces an earlier hook, and a later hook replaces it in turn.
+  _dotfiles_precmd() {
     _prompt_last_exit=$?
-    [[ $COLUMNS -gt 80 && -t 1 ]] && echo
+    [[ ${COLUMNS:-0} -gt 80 && -t 1 ]] && echo
     PROMPT="$(_prompt_render_zsh "$_prompt_last_exit")"
   }
+  precmd_functions+=(_dotfiles_precmd)
   _prompt_last_exit=0
   PROMPT="$(_prompt_render_zsh 0)"
 elif [[ -n "${BASH_VERSION:-}" ]]; then
+  # Same reasoning as the zsh branch: PS1 is fully expanded when it is
+  # assigned, and bash's `promptvars` would otherwise expand it again, running
+  # $(...) that came from a directory or branch name. Only PS1 is affected.
+  shopt -u promptvars 2> /dev/null
   if [[ -t 1 ]]; then
     PROMPT_COMMAND="_prompt_render_bash${PROMPT_COMMAND:+; ${PROMPT_COMMAND}}"
   fi

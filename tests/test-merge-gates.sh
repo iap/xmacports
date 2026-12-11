@@ -74,6 +74,12 @@ def body(name):
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
+        # Record the Authorization value so a case can assert the gate sends the
+        # real token, not a placeholder.
+        auth = self.headers.get("Authorization")
+        if auth:
+            with open(os.path.join(root, "auth_header"), "a") as fh:
+                fh.write(auth + "\n")
         # Optional: reject any request carrying an auth header with 401, so a
         # case can exercise the authenticated-fails / anonymous-succeeds path.
         if os.path.exists(os.path.join(root, "auth401")) and (
@@ -273,6 +279,12 @@ else
   run 2 "MR response missing blocking_discussions_resolved is rc=2"
   prime_clean
 
+  # A field PRESENT but null is also cannot-verify: jq -r prints null, which is
+  # neither a pass nor a known violation.
+  write_json mr '{"iid":7,"target_branch":"main","blocking_discussions_resolved":null}'
+  run 2 "MR response with a null blocking_discussions_resolved is rc=2"
+  prime_clean
+
   write_json disc '{"error":"not an array"}'
   run 2 "discussions response that is not an array is rc=2"
   prime_clean
@@ -307,6 +319,15 @@ PY
     *401* | *"authenticated read"*) ok "a failed token attempt is still reported" ;;
     *) no "a failed token attempt is still reported" ;;
   esac
+  # The Bearer header must carry the token itself. A placeholder there is
+  # invisible to a stub that only checks header presence, and OAuth tokens are
+  # accepted by GitLab only as Bearer.
+  if [ "$(head -1 "$TMP/auth_header" 2> /dev/null)" = "Bearer x" ]; then
+    ok "the Bearer header carries the token, not a placeholder"
+  else
+    no "the Bearer header carries the token, not a placeholder (got: $(head -1 "$TMP/auth_header" 2> /dev/null))"
+  fi
+  rm -f "$TMP/auth_header"
   rm -f "$TMP/auth401"
   prime_clean
 

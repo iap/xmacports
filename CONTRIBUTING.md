@@ -96,7 +96,7 @@ It must remain safe to source more than once and safe under `set -u`.
 1. `mise` global shims
 2. `~/bin`, then `~/.local/bin`
 3. Foundry, if installed
-4. MacPorts (`/opt/local/bin`, `/opt/local/sbin`)
+4. MacPorts (`/opt/local/bin`)
 5. System paths, plus Nix profiles when present
 
 ## Make targets
