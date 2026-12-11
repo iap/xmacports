@@ -2,6 +2,16 @@
 # POSIX-compatible base profile for all login shells
 # Loaded by both bash (.bash_profile -> .profile) and zsh (.zprofile -> .profile)
 
+# Whole-file load guard: zsh login shells source this twice (once from
+# .zprofile, once from .zshrc for interactive shells). The defaults below are
+# idempotent, but .profile.local PATH additions are not re-deduped after the
+# second pass, so skip re-running entirely once loaded.
+if [ -n "${DOTFILES_PROFILE_LOADED:-}" ]; then
+  return 0 2> /dev/null || exit 0
+fi
+DOTFILES_PROFILE_LOADED=1
+export DOTFILES_PROFILE_LOADED
+
 # XDG Base Directory defaults (POSIX-compliant)
 : "${XDG_CONFIG_HOME:=$HOME/.config}"
 : "${XDG_DATA_HOME:=$HOME/.local/share}"

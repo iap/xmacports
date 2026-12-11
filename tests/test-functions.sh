@@ -41,7 +41,7 @@ for f in \
   "$DOTFILES/.bashrc" \
   "$DOTFILES/.profile" \
   "$DOTFILES/shared/platform.sh" \
-  "$DOTFILES/.zshrc.d/prompt.sh" \
+  "$DOTFILES/shared/prompt.sh" \
   "$DOTFILES/shared/functions.sh" \
   "$DOTFILES/shared/aliases.sh"; do
   check "exists: $(basename $f)" test -f "$f"
@@ -52,7 +52,7 @@ echo "2. Syntax"
 for f in \
   "$DOTFILES/.zshrc" \
   "$DOTFILES/.zprofile" \
-  "$DOTFILES/.zshrc.d/prompt.sh"; do
+  "$DOTFILES/shared/prompt.sh"; do
   check "zsh syntax: $(basename $f)" zsh -n "$f"
 done
 for f in \
@@ -301,6 +301,22 @@ check "sysinfo alias is generic" bash -c '
   source '"$DOTFILES"'/shared/aliases.sh
   out=$(alias sysinfo)
   [[ "$out" == *"OS:"* && "$out" != *"MacPorts"* ]]
+'
+check "mask hides short values entirely" bash -c '
+  source '"$DOTFILES"'/shared/aliases.sh
+  [ "$(mask abc123)" = "****" ]
+'
+check "mask shows 2+2 for medium values" bash -c '
+  source '"$DOTFILES"'/shared/aliases.sh
+  [ "$(mask abcdefghijkl)" = "ab****...****kl" ]
+'
+check "mask shows 4+4 for long values" bash -c '
+  source '"$DOTFILES"'/shared/aliases.sh
+  [ "$(mask abcdefghijklmnopqrst)" = "abcd****...****qrst" ]
+'
+check "mask reports empty input" bash -c '
+  source '"$DOTFILES"'/shared/aliases.sh
+  [ "$(mask)" = "(empty)" ]
 '
 echo
 

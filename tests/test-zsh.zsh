@@ -51,13 +51,15 @@ for _f in platform.sh functions.sh aliases.sh prompt.sh secrets.sh; do
     _load_ok=0
   fi
 done
-for _f in "$DOTFILES_ROOT"/.zshrc.d/*.sh; do
-  [ -f "$_f" ] || continue
-  source "$_f" 2> /dev/null || {
-    echo "FAIL: error sourcing $_f under zsh"
-    _load_ok=0
-  }
-done
+if [[ -d "$DOTFILES_ROOT/.zshrc.d" ]]; then
+  for _f in "$DOTFILES_ROOT"/.zshrc.d/*.sh; do
+    [ -f "$_f" ] || continue
+    source "$_f" 2> /dev/null || {
+      echo "FAIL: error sourcing $_f under zsh"
+      _load_ok=0
+    }
+  done
+fi
 unset _f
 [ "$_load_ok" -eq 1 ] && pass "shared/*.sh and .zshrc.d/*.sh source cleanly under zsh" ||
   fail "one or more files failed to source under zsh"

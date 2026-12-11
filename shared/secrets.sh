@@ -19,9 +19,13 @@ DOTFILES_SECRETS_LOADED=1
 
 # sops picks its own platform default key location (~/Library/Application
 # Support/sops/age/keys.txt on macOS) unless pointed elsewhere. The repo's
-# canonical key path is the XDG one (see scripts/secrets-init.sh), so default
-# the env var to it — otherwise direct `sops` calls on macOS fail to decrypt.
-export SOPS_AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt}"
+# canonical key path is the XDG one (see scripts/secrets-init.sh). Set the env
+# var lazily at each sops call site (_ensure_sops_age_key_file below) so shells
+# that never touch secrets don't carry the export; bare `sops` calls outside
+# these helpers still miss the XDG key on macOS — use `secret`/`make secrets-*`.
+_ensure_sops_age_key_file() {
+  export SOPS_AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt}"
+}
 
 SECRET_PARSE_PY="${DOTFILES_ROOT:-$HOME/.dotfiles}/scripts/secret-parse.py"
 
@@ -42,6 +46,7 @@ _sops_decrypt() {
     log_warn "encrypted secrets file not found: $_SECRETS_ENC_FILE"
     return 1
   fi
+  _ensure_sops_age_key_file
   sops -d "$_SECRETS_ENC_FILE" 2> /dev/null
 }
 
@@ -65,6 +70,7 @@ _sops_encrypt() {
       return 1
     fi
   done
+  _ensure_sops_age_key_file
   sops encrypt --output "$_SECRETS_ENC_FILE" "$_SECRETS_PLAIN_FILE" 2> /dev/null
   local rc=$?
   rmdir "$lockdir" 2> /dev/null || true
@@ -177,6 +183,7 @@ secrets_edit() {
     log_warn "encrypted secrets file not found; run 'make secrets-init' first"
     return 1
   fi
+  _ensure_sops_age_key_file
   sops "$_SECRETS_ENC_FILE"
 }
 
