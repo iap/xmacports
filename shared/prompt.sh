@@ -76,6 +76,11 @@ git_prompt_info() {
     return
   fi
   local result=" (${info})"
+  # The cache directory is created on demand: it often does not exist yet, and
+  # the write below used to fail silently in that case (and print a zsh
+  # redirection error, because the failing > is processed before 2> /dev/null).
+  local cache_dir="${cache_file%/*}"
+  [[ -d "$cache_dir" ]] || mkdir -p "$cache_dir" 2> /dev/null || true
   # Publish atomically: another shell in the same directory (tmux pane, split
   # terminal) may be reading the cache while this one writes, and a plain
   # truncate-and-write lets it read a half-written file.
