@@ -18,7 +18,9 @@ short_pwd() {
   local pwd_length=25
   local current_pwd="${PWD/#$HOME/~}"
   if [[ ${#current_pwd} -gt $pwd_length ]]; then
-    echo "...${current_pwd: -$pwd_length}"
+    # ${#current_pwd}-N, not ${current_pwd: -N}: a negative substring offset is
+    # a bash 4.2 feature and macOS ships bash 3.2.
+    echo "...${current_pwd:${#current_pwd}-$pwd_length}"
   else
     echo "$current_pwd"
   fi
