@@ -302,6 +302,22 @@ check "sysinfo alias is generic" bash -c '
   out=$(alias sysinfo)
   [[ "$out" == *"OS:"* && "$out" != *"MacPorts"* ]]
 '
+check "mask hides short values entirely" bash -c '
+  source '"$DOTFILES"'/shared/aliases.sh
+  [ "$(mask abc123)" = "****" ]
+'
+check "mask shows 2+2 for medium values" bash -c '
+  source '"$DOTFILES"'/shared/aliases.sh
+  [ "$(mask abcdefghijkl)" = "ab****...****kl" ]
+'
+check "mask shows 4+4 for long values" bash -c '
+  source '"$DOTFILES"'/shared/aliases.sh
+  [ "$(mask abcdefghijklmnopqrst)" = "abcd****...****qrst" ]
+'
+check "mask reports empty input" bash -c '
+  source '"$DOTFILES"'/shared/aliases.sh
+  [ "$(mask)" = "(empty)" ]
+'
 echo
 
 TOTAL=$((PASSED + FAILED))
