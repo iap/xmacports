@@ -286,6 +286,12 @@ check "git_prompt_info returns branch in git repo" zsh -c '
   rm -rf /tmp/dotfiles-test-$$
   [[ "$out" == *"main"* || "$out" == *"master"* || -n "$out" ]]
 '
+# PS1 is fully expanded when assigned; bash's promptvars would re-expand it and
+# execute $(...) taken from a directory or branch name.
+check "prompt.sh leaves bash promptvars off" bash -c '
+  source "'"$DOTFILES"'/shared/prompt.sh"
+  shopt -q promptvars && exit 1 || exit 0
+'
 echo
 
 echo "9. Aliases"

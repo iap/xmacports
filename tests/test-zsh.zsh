@@ -93,6 +93,13 @@ _check_render=$(_prompt_render_zsh 0 2> /dev/null)
 check "_prompt_render_zsh returns a prompt string" [ -n "$_check_render" ]
 echo
 
+# 5. The prompt must never be re-expanded at display time. PROMPT_SUBST would
+#    run $(...) embedded in a directory or branch name; the renderer expands
+#    eagerly, so prompt.sh must leave the option off even if it was on.
+echo "5. Prompt output is not re-expanded as code"
+check "prompt.sh leaves PROMPT_SUBST off" zsh -c 'setopt PROMPT_SUBST; source "$DOTFILES_ROOT/shared/prompt.sh"; [[ -o promptsubst ]] && exit 1 || exit 0'
+echo
+
 if [ "$FAILED" -gt 0 ]; then
   echo "❌ zsh smoke test failed: $FAILED failure(s), $PASSED passed."
   exit 1

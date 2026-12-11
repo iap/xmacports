@@ -100,6 +100,12 @@ _prompt_render_bash() {
 # --- wire it up per shell ---
 
 if [[ -n "${ZSH_VERSION:-}" ]]; then
+  # The renderer below expands the prompt eagerly, so the prompt string is
+  # final text. PROMPT_SUBST would re-expand it at display time and execute
+  # $(...) embedded in a directory or git branch name - both are strings an
+  # attacker can control. Unset here as well as in .zshrc because .zshrc sets
+  # its options AFTER sourcing this file, so a re-added `setopt` must not win.
+  unsetopt PROMPT_SUBST 2> /dev/null
   autoload -Uz colors 2> /dev/null && colors
   RPROMPT='%F{cyan}%D{%H:%M}%f'
   # PROMPT must be REBUILT every prompt, not assigned once at load: the
@@ -114,6 +120,10 @@ if [[ -n "${ZSH_VERSION:-}" ]]; then
   _prompt_last_exit=0
   PROMPT="$(_prompt_render_zsh 0)"
 elif [[ -n "${BASH_VERSION:-}" ]]; then
+  # Same reasoning as the zsh branch: PS1 is fully expanded when it is
+  # assigned, and bash's `promptvars` would otherwise expand it again, running
+  # $(...) that came from a directory or branch name. Only PS1 is affected.
+  shopt -u promptvars 2> /dev/null
   if [[ -t 1 ]]; then
     PROMPT_COMMAND="_prompt_render_bash${PROMPT_COMMAND:+; ${PROMPT_COMMAND}}"
   fi
