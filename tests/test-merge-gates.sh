@@ -279,6 +279,12 @@ else
   run 2 "MR response missing blocking_discussions_resolved is rc=2"
   prime_clean
 
+  # A field PRESENT but null is also cannot-verify: jq -r prints null, which is
+  # neither a pass nor a known violation.
+  write_json mr '{"iid":7,"target_branch":"main","blocking_discussions_resolved":null}'
+  run 2 "MR response with a null blocking_discussions_resolved is rc=2"
+  prime_clean
+
   write_json disc '{"error":"not an array"}'
   run 2 "discussions response that is not an array is rc=2"
   prime_clean

@@ -158,6 +158,13 @@ require_true() {
     echo "ok   ${_r_label} (${_r_field}=true)"
     return 0
   fi
+  if [ "$_r_val" != "false" ]; then
+    # null (or any non-boolean) means the API did not return a usable value:
+    # that is cannot-verify, not a known violation.
+    echo "ERROR: '${_r_field}' is '${_r_val}', not a boolean; cannot verify ${_r_label}." >&2
+    mark_unverified
+    return 0
+  fi
   echo "FAIL ${_r_label}: ${_r_field}=${_r_val}" >&2
   mark_violation
   return 0
@@ -177,7 +184,7 @@ require_true "$PROJ" "only_allow_merge_if_pipeline_succeeds" \
 mr_url="${API}/projects/${PROJECT}/merge_requests/${MR_IID}"
 fetch "$mr_url" "$MR" "MR !${MR_IID}" || exit 2
 
-if ! jq -e 'type == "object" and has("blocking_discussions_resolved")' "$MR" > /dev/null 2>&1; then
+if ! jq -e 'type == "object" and has("blocking_discussions_resolved") and (.blocking_discussions_resolved | type == "boolean")' "$MR" > /dev/null 2>&1; then
   echo "ERROR: MR !${MR_IID} response has no usable 'blocking_discussions_resolved'." >&2
   mark_unverified
 else
