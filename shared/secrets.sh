@@ -55,13 +55,23 @@ _sops_encrypt() {
     return 1
   fi
   local lockdir="${XDG_RUNTIME_DIR:-/tmp}/.dotfiles-secrets-encrypt.lockdir"
-  trap 'rmdir "$lockdir" 2>/dev/null || true' EXIT
+  # Save any EXIT trap the interactive shell already had (direnv, tmux, user
+  # config) and put it back on every return path. Installing ours and later
+  # `trap - EXIT` deleted theirs. The path is expanded INTO the trap string:
+  # $lockdir is local, so by shell-exit time it no longer exists and the trap
+  # would be a no-op.
+  local _prev_exit_trap
+  _prev_exit_trap=$(trap -p EXIT)
+  # shellcheck disable=SC2064 # expand NOW on purpose: $lockdir is local and gone at exit
+  trap "rmdir \"$lockdir\" 2> /dev/null || true" EXIT
   local waited=0
   while ! mkdir "$lockdir" 2> /dev/null; do
     sleep 0.1
     waited=$((waited + 1))
     if [ "$waited" -ge 50 ]; then
       log_warn "timeout waiting for secrets encrypt lock"
+      trap - EXIT
+      if [ -n "$_prev_exit_trap" ]; then eval "$_prev_exit_trap"; fi
       return 1
     fi
   done
@@ -69,6 +79,7 @@ _sops_encrypt() {
   local rc=$?
   rmdir "$lockdir" 2> /dev/null || true
   trap - EXIT
+  if [ -n "$_prev_exit_trap" ]; then eval "$_prev_exit_trap"; fi
   return "$rc"
 }
 

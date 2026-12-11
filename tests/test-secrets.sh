@@ -195,6 +195,25 @@ check "secrets_encrypt uses fixed lockdir path, not \$\$-based path" bash -c '
   secrets_encrypt >/dev/null 2>&1 || true
   [ ! -d "/tmp/.dotfiles-secrets-encrypt-$$" ]
 '
+# _sops_encrypt installs an EXIT trap for its lock and used to clear it with
+# `trap - EXIT`, deleting whatever trap the interactive shell already had.
+check "a pre-existing EXIT trap survives _sops_encrypt" bash -c '
+  source "$DOTFILES_ROOT/shared/secrets.sh"
+  sops() { return 0; }
+  _tmp="$(mktemp -d "${TMPDIR:-/tmp}/trap-test.XXXXXX")"
+  _SECRETS_PLAIN_FILE="$_tmp/plain"
+  : > "$_SECRETS_PLAIN_FILE"
+  _SECRETS_ENC_FILE="$_tmp/enc"
+  trap "echo preserved" EXIT
+  _sops_encrypt >/dev/null 2>&1
+  _rc=$?
+  rm -rf "$_tmp"
+  [ "$_rc" -eq 0 ] || exit 2
+  case "$(trap -p EXIT)" in
+    *preserved*) exit 0 ;;
+    *) exit 1 ;;
+  esac
+'
 if [ -n "$_LOCKDIR_BACKUP" ]; then
   mv -f "$_LOCKDIR_BACKUP" "${XDG_RUNTIME_DIR:-/tmp}/.dotfiles-secrets-encrypt.lockdir"
 fi
