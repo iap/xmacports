@@ -26,6 +26,7 @@ bootstrap:
 
 test:
 	bash tests/run-tests.sh
+	@$(MAKE) --no-print-directory test-zsh
 
 # zsh regression lane: the dotfiles load chain is sourced under zsh too (.zshrc
 # -> shared/*.sh), but tests/run-tests.sh is a bash runner. Run the dedicated

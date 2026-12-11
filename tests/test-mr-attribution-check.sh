@@ -234,7 +234,9 @@ PY
     stop_server
   fi
 
-  # A missing description field must fail closed, not pass.
+  # A missing description field is treated as an EMPTY description and must
+  # pass without crashing: an MR with nothing to attribute is not an error,
+  # and jq -er '.description // ""' deliberately yields a clean empty string.
   python3 - "$TMP/nodesc.json" << 'PY'
 import json, sys
 json.dump({"iid": 7}, open(sys.argv[1], "w"))

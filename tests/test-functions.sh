@@ -284,8 +284,14 @@ check "git_prompt_info returns branch in git repo" zsh -c '
   source "'"$DOTFILES"'/shared/prompt.sh"
   cd "'"$DOTFILES"'"
   out=$(git_prompt_info)
+  # The cache directory does not exist at startup; the prompt must create it
+  # on demand rather than fail the write (and print a redirection error).
+  _had_dir=0
+  [ -d /tmp/dotfiles-test-$$ ] && _had_dir=1
   rm -rf /tmp/dotfiles-test-$$
-  [[ "$out" == *"main"* || "$out" == *"master"* || -n "$out" ]]
+  # Pin the contract, not just non-emptiness: any output used to pass, so a
+  # regression returning the cache key or an error string would too.
+  [[ "$out" = " ($(_git_info_core))" && "$_had_dir" = 1 ]]
 '
 # PS1 is fully expanded when assigned; bash's promptvars would re-expand it and
 # execute $(...) taken from a directory or branch name.
