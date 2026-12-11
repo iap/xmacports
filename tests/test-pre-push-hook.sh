@@ -458,6 +458,30 @@ mirror_flag_verdict garbage
 check "an unparseable mirror value is not treated as a mirror" 1 $?
 rm -rf "$T/amb"
 
+# A guard that cannot run must refuse the push, not warn and continue. With a
+# single remote the mirror guard exits 0, so the old warning path enforced
+# nothing while the hook reported success.
+mkdir -p "$T/noguard"
+git init -q --bare "$T/noguard/remote.git"
+git init -q "$T/noguard/w"
+(
+  cd "$T/noguard/w" || exit 1
+  git config user.email t@example.com
+  git config user.name T
+  git config commit.gpgsign false
+  git remote add origin "$T/noguard/remote.git"
+  echo a > f
+  git add f
+  git commit -qm one
+  mkdir -p .githooks
+  cp "$HOOK" .githooks/pre-push
+  chmod +x .githooks/pre-push
+  git config core.hooksPath .githooks
+  git push -q origin HEAD:refs/heads/probe
+) > /dev/null 2>&1
+check "a missing guard refuses the push instead of warning" 1 $?
+rm -rf "$T/noguard"
+
 echo
 echo "Total: $((pass + fail))  Passed: $pass  Failed: $fail"
 [ "$fail" -eq 0 ]
