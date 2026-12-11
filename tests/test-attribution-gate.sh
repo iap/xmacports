@@ -294,6 +294,24 @@ if git -C "$ROOT" rev-parse --verify --quiet HEAD > /dev/null 2>&1; then
       CI_MERGE_REQUEST_TARGET_BRANCH_NAME=main \
       sh -c 'cd "$1" && sh scripts/check-attribution.sh --message-file "$2"' \
       sh "$MREPO" "$TMP/mr-wt.md"
+
+    # A FORK MR pipeline: CI_PROJECT_ID (the fork) differs from
+    # CI_MERGE_REQUEST_PROJECT_ID (the target), so origin belongs to the fork.
+    # Point origin/main at the WIDENED list and pass the immutable target-side
+    # diff base: only the diff base may be trusted, so the widened entry is
+    # refused while the target's own entry is accepted.
+    widened=$(git -C "$MREPO" rev-parse HEAD)
+    git -C "$MREPO" update-ref refs/remotes/origin/main "$widened"
+    expect_rc 1 "a fork's origin allowlist is not trusted in a fork pipeline" \
+      env CI_MERGE_REQUEST_IID=42 CI_PROJECT_ID=999 CI_MERGE_REQUEST_PROJECT_ID=1 \
+      CI_MERGE_REQUEST_TARGET_BRANCH_NAME=main CI_MERGE_REQUEST_DIFF_BASE_SHA="$target" \
+      sh -c 'cd "$1" && sh scripts/check-attribution.sh --message-file "$2"' \
+      sh "$MREPO" "$TMP/mr-no.md"
+    expect_rc 0 "the target-side diff base is still honoured in a fork pipeline" \
+      env CI_MERGE_REQUEST_IID=42 CI_PROJECT_ID=999 CI_MERGE_REQUEST_PROJECT_ID=1 \
+      CI_MERGE_REQUEST_TARGET_BRANCH_NAME=main CI_MERGE_REQUEST_DIFF_BASE_SHA="$target" \
+      sh -c 'cd "$1" && sh scripts/check-attribution.sh --message-file "$2"' \
+      sh "$MREPO" "$TMP/mr-ok.md"
   fi
 fi
 

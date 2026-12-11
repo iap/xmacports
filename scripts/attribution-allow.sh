@@ -46,9 +46,23 @@ _attr_read_tracked() {
     # name does not resolve there, so try the remote-tracking form the shallow
     # clone does have before giving up. Without this the gate exits 2 on every
     # MR pipeline and the attribution job can never pass.
+    #
+    # Trust order: in a FORK MR pipeline the checkout belongs to the fork -
+    # CI_PROJECT_ID is the fork's id while CI_MERGE_REQUEST_PROJECT_ID is the
+    # target's - so origin/ and any local branch carrying the target's name are
+    # fork-controlled, and a fork owner can widen their own main. The immutable
+    # CI_MERGE_REQUEST_DIFF_BASE_SHA is a target-side commit and the only
+    # authority there. signature-check asserts the same project-id equality
+    # before trusting target-side key material.
+    _attr_local_ref="$_attr_ref"
+    _attr_origin_ref="refs/remotes/origin/$_attr_ref"
+    if [ "${CI_PROJECT_ID:-}" != "${CI_MERGE_REQUEST_PROJECT_ID:-}" ]; then
+      _attr_local_ref=""
+      _attr_origin_ref=""
+    fi
     _attr_resolved=""
-    for _attr_try in "$_attr_ref" \
-      "refs/remotes/origin/$_attr_ref" \
+    for _attr_try in "$_attr_local_ref" \
+      "$_attr_origin_ref" \
       "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}"; do
       [ -n "$_attr_try" ] || continue
       if git rev-parse --verify --quiet "${_attr_try}^{commit}" > /dev/null 2>&1; then
