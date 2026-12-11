@@ -14,10 +14,14 @@ import yaml
 
 def _load() -> dict:
     try:
-        return yaml.safe_load(sys.stdin) or {}
+        data = yaml.safe_load(sys.stdin) or {}
     except Exception as e:  # noqa: BLE001 - surface parse errors to stderr
         print(f"yaml parse error: {e}", file=sys.stderr)
         sys.exit(1)
+    if not isinstance(data, dict):
+        print("yaml parse error: top level is not a mapping", file=sys.stderr)
+        sys.exit(1)
+    return data
 
 
 def _get(ns: str, key: str) -> None:

@@ -230,6 +230,12 @@ if [[ "${DOTFILES_ENABLE_GH:-0}" = "1" && -f "$DOTFILES/.config/gh/config.yml" ]
   backup_and_link "$DOTFILES/.config/gh/config.yml" "$HOME/.config/gh/config.yml"
   echo "gh config linked (DOTFILES_ENABLE_GH=1; hosts.yml untouched)"
 fi
+# BOUNDARY: package/config ownership (recorded with home-manager flake)
+#   opencode -> home-manager (nixpkgs@421eebf; home-manager follows it)
+#   glab -> home-manager (nixpkgs@421eebf; home-manager follows it)
+#   opencode config (~/.config/opencode/) -> plain directory (not managed by hm)
+#   home-manager config (~/.config/home-manager/) -> plain directory (not managed by dotfiles)
+# This boundary is recorded here and in ~/.config/home-manager/home.nix.
 
 echo "Dotfiles bootstrapped successfully!"
 [[ $_backup_used -eq 1 ]] && echo "Backup: $BACKUP_DIR"
