@@ -194,6 +194,16 @@ run_compliance_tests() {
   check_prerequisites && run_config_tests && bash "$DOTFILES_ROOT/scripts/compliance-check.sh"
 }
 
+run_cleanup_tests() {
+  echo "Running cleanup history-prune tests..."
+  if [[ -f "$SCRIPT_DIR/test-cleanup.sh" ]]; then
+    bash "$SCRIPT_DIR/test-cleanup.sh"
+  else
+    echo "❌ test-cleanup.sh not found"
+    return 1
+  fi
+}
+
 # Main test execution
 main() {
   local test_type="${1:-all}"
@@ -237,6 +247,9 @@ main() {
       ;;
     "merge-gates")
       run_merge_gates_tests
+      ;;
+    "cleanup")
+      run_cleanup_tests
       ;;
     "bootstrap")
       check_prerequisites && run_bootstrap_idempotency_tests
@@ -344,7 +357,14 @@ main() {
       gitsrc_status=$?
       echo
 
-      if ((cfg_status != 0 || fn_status != 0 || sec_status != 0 || hook_status != 0 || review_status != 0 || secfix_status != 0 || guard_status != 0 || attr_status != 0 || mr_attr_status != 0 || review_allow_status != 0 || signature_status != 0 || merge_gates_status != 0 || gitsrc_status != 0)); then
+      echo "14. Cleanup History-Prune Tests"
+      echo
+
+      run_cleanup_tests
+      cleanup_status=$?
+      echo
+
+      if ((cfg_status != 0 || fn_status != 0 || sec_status != 0 || hook_status != 0 || review_status != 0 || secfix_status != 0 || guard_status != 0 || attr_status != 0 || mr_attr_status != 0 || review_allow_status != 0 || signature_status != 0 || merge_gates_status != 0 || gitsrc_status != 0 || cleanup_status != 0)); then
         echo "❌ Test suite completed with failures"
         exit 1
       fi
@@ -368,6 +388,7 @@ main() {
       echo "  review-allow   Run named-approver allowlist tests only"
       echo "  signature      Run commit signature-gate tests only"
       echo "  merge-gates  Run merge-gate and conversation-resolution tests only"
+      echo "  cleanup     Run cleanup history-prune tests only"
       echo "  bootstrap   Run bootstrap idempotency tests only"
       echo "  compliance  Run configuration plus compliance checks"
       echo "  help        Show this help message"
