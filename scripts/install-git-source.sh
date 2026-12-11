@@ -256,12 +256,20 @@ if [ "${PREFIX#/}" = "$PREFIX" ]; then
 fi
 
 # Canonicalize so symlinks and dot segments cannot disguise a system prefix.
-# Fall back to the literal value when the path does not exist yet (a fresh
-# prefix is normal) or python3 is unavailable; the literal match still applies.
+# realpath (not normpath) is what resolves symlink components, and it works on
+# a path that does not exist yet: it resolves the existing ancestors and keeps
+# the missing tail, so a fresh prefix is still normalised. Fall back to the
+# literal value only when python3 is unavailable; the literal match still applies.
 NORMALISED_PREFIX="$PREFIX"
 if command -v python3 > /dev/null 2>&1; then
-  NORMALISED_PREFIX="$(python3 -c 'import os,sys; print(os.path.normpath(sys.argv[1]))' "$PREFIX" 2> /dev/null || printf '%s' "$PREFIX")"
+  NORMALISED_PREFIX="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$PREFIX" 2> /dev/null || printf '%s' "$PREFIX")"
 fi
+
+# POSIX leaves a leading '//' implementation-defined, but the kernel treats it
+# as '/'. Collapse it so `--prefix //` cannot slip past the root refusal below.
+case "$NORMALISED_PREFIX" in
+  //*) NORMALISED_PREFIX="${NORMALISED_PREFIX#/}" ;;
+esac
 
 case "$NORMALISED_PREFIX" in
   / | /usr | /usr/* | /bin | /bin/* | /sbin | /sbin/* | /etc | /etc/* | /System | /System/* | /Library | /Library/* | /Applications | /Applications/* | /private/etc | /private/var | /dev | /dev/*)
