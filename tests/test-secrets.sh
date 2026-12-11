@@ -163,23 +163,20 @@ fi
 echo
 
 echo "8. secrets_decrypt atomicity"
-_SECRETS_BACKUP=""
-if [ -f "$DOTFILES_ROOT/secrets/secrets.yaml" ]; then
-  _SECRETS_BACKUP="$DOTFILES_ROOT/secrets/secrets.yaml.bak"
-  cp "$DOTFILES_ROOT/secrets/secrets.yaml" "$_SECRETS_BACKUP"
-fi
-printf 'test-content' > "$DOTFILES_ROOT/secrets/secrets.yaml"
+# Run against a COPY in a temp dir: this used to write over the operator's real
+# decrypted store and restore it only on the success path, so an interrupt left
+# 'test-content' in place with the .bak as the only recovery.
 check "secrets_decrypt does not clobber plaintext when _sops_decrypt fails" bash -c '
+  _tmp="$(mktemp -d)"
+  trap "rm -rf \"$_tmp\"" EXIT
+  mkdir -p "$_tmp/secrets"
   source "$DOTFILES_ROOT/shared/secrets.sh"
+  _SECRETS_PLAIN_FILE="$_tmp/secrets/secrets.yaml"
+  printf "test-content" > "$_SECRETS_PLAIN_FILE"
   _sops_decrypt() { return 1; }
   secrets_decrypt >/dev/null 2>&1 || true
-  [ "$(cat "$DOTFILES_ROOT/secrets/secrets.yaml")" = "test-content" ]
+  [ "$(cat "$_SECRETS_PLAIN_FILE")" = "test-content" ]
 '
-if [ -n "$_SECRETS_BACKUP" ]; then
-  mv -f "$_SECRETS_BACKUP" "$DOTFILES_ROOT/secrets/secrets.yaml"
-else
-  rm -f "$DOTFILES_ROOT/secrets/secrets.yaml"
-fi
 echo
 
 echo "9. secrets_encrypt locking"
