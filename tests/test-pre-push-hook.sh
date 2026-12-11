@@ -191,6 +191,116 @@ slashed_guard
 check "default branch push from a slashed branch name is blocked" 1 $?
 rm -rf "$T/slash"
 
+# --- The default branch's own NAME must resolve correctly ---------------------
+# Each case below fails on the old guard and passes on the fixed one; a case
+# that passes both ways pins nothing.
+
+# A default branch that CONTAINS a slash (origin/release/1.x). The guard kept
+# only the last path segment, so the default-branch rule never matched and a
+# direct fast-forward update was allowed.
+slashed_default_guard() {
+  local d="$T/slashdef"
+  mkdir -p "$d"
+  git init -q --bare "$d/upstream.git"
+  git init -q "$d/w"
+  (
+    cd "$d/w" || exit 1
+    git config user.email t@example.com
+    git config user.name T
+    git config commit.gpgsign false
+    git remote add origin "$d/upstream.git"
+    echo a > f
+    git add f
+    git commit -qm one
+    git branch -M release/1.x
+    git push -q origin release/1.x
+    git --git-dir="$d/upstream.git" symbolic-ref HEAD refs/heads/release/1.x
+    git remote set-head origin -a > /dev/null 2>&1
+    git config branch.release/1.x.remote origin
+    git commit -q --allow-empty -m next
+  )
+  printf 'refs/heads/release/1.x %s refs/heads/release/1.x %s\n' \
+    "$(cd "$d/w" && git rev-parse refs/heads/release/1.x)" \
+    "$(git --git-dir="$d/upstream.git" rev-parse refs/heads/release/1.x)" > "$d/lines"
+  (cd "$d/w" && sh "$GUARD" "$d/lines" origin > "$d/out" 2>&1)
+}
+
+echo
+echo "Pre-push hook — guard input resolution:"
+slashed_default_guard
+check "a slashed default branch is recognised by its full name" 1 $?
+rm -rf "$T/slashdef"
+
+# branch.<default>.remote naming no configured remote ("." for local tracking, a
+# URL, a stale name) must not exempt every named remote as a mirror.
+ghost_remote_guard() {
+  local d="$T/ghost"
+  mkdir -p "$d"
+  git init -q --bare "$d/upstream.git"
+  git init -q --bare "$d/mirror.git"
+  git init -q "$d/w"
+  (
+    cd "$d/w" || exit 1
+    git config user.email t@example.com
+    git config user.name T
+    git config commit.gpgsign false
+    git remote add origin "$d/upstream.git"
+    git remote add mirror "$d/mirror.git"
+    echo a > f
+    git add f
+    git commit -qm one
+    git branch -M main
+    git push -q origin main
+    git push -q mirror main
+    git --git-dir="$d/upstream.git" symbolic-ref HEAD refs/heads/main
+    git remote set-head origin -a > /dev/null 2>&1
+    git config branch.main.remote ghost
+    git commit -q --allow-empty -m next
+  )
+  printf 'refs/heads/main %s refs/heads/main %s\n' \
+    "$(cd "$d/w" && git rev-parse refs/heads/main)" \
+    "$(git --git-dir="$d/upstream.git" rev-parse refs/heads/main)" > "$d/lines"
+  (cd "$d/w" && sh "$GUARD" "$d/lines" origin > "$d/out" 2>&1)
+}
+ghost_remote_guard
+check "a non-remote branch.<default>.remote does not exempt the upstream" 1 $?
+rm -rf "$T/ghost"
+
+# With no resolvable default branch the guard used to exit 0 silently, so even a
+# rewrite of a published branch was allowed. It must warn and keep the rule that
+# does not depend on the default branch's NAME.
+no_default_guard() {
+  local d="$T/nodef"
+  mkdir -p "$d"
+  git init -q --bare "$d/upstream.git"
+  git init -q "$d/w"
+  (
+    cd "$d/w" || exit 1
+    git config user.email t@example.com
+    git config user.name T
+    git config commit.gpgsign false
+    git remote add origin "$d/upstream.git"
+    echo a > f
+    git add f
+    git commit -qm one
+    git branch -M topic
+    git push -q origin topic
+    git commit -q --amend --allow-empty -m rewritten
+  )
+  printf 'refs/heads/topic %s refs/heads/topic %s\n' \
+    "$(cd "$d/w" && git rev-parse refs/heads/topic)" \
+    "$(git --git-dir="$d/upstream.git" rev-parse refs/heads/topic)" > "$d/lines"
+  (cd "$d/w" && sh "$GUARD" "$d/lines" origin > "$d/out" 2>&1)
+}
+no_default_guard
+check "a rewrite is blocked even when the default branch cannot be resolved" 1 $?
+if grep -q "cannot determine the default branch" "$T/nodef/out"; then
+  check "the unresolvable default branch is reported, not silenced" ok ok
+else
+  check "the unresolvable default branch is reported, not silenced" ok missing
+fi
+rm -rf "$T/nodef"
+
 git push origin :main > /dev/null 2>&1
 check "deleting the default branch is blocked" 1 $?
 
