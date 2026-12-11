@@ -90,6 +90,21 @@ _sops_encrypt() {
 }
 
 _secrets_cache_get() {
+  # Drop the cache when the encrypted store changes on disk (git pull, a
+  # rotated key, another shell running secrets_decrypt). A cache that lived for
+  # the whole shell session could keep serving a credential that was rotated.
+  local stamp=""
+  if [ -f "$_SECRETS_ENC_FILE" ]; then
+    if stat --version > /dev/null 2>&1; then
+      stamp=$(stat -c '%Y:%s' "$_SECRETS_ENC_FILE" 2> /dev/null || true)
+    else
+      stamp=$(stat -f '%m:%z' "$_SECRETS_ENC_FILE" 2> /dev/null || true)
+    fi
+  fi
+  if [ -n "$stamp" ] && [ "$stamp" != "${_SECRETS_CACHE_STAMP:-}" ]; then
+    _SECRETS_CACHE=""
+  fi
+  _SECRETS_CACHE_STAMP="$stamp"
   if [ -z "${_SECRETS_CACHE:-}" ]; then
     _SECRETS_CACHE=$(_sops_decrypt) || {
       log_warn "secret store unavailable (decrypt failed)"
@@ -159,13 +174,13 @@ with_secret() {
   env_var="${assignment%%=*}"
   key="${assignment#*=}"
 
-  if [ "$1" != "--" ] && [ -n "$1" ]; then
+  if [ "${1:-}" != "--" ] && [ -n "${1:-}" ]; then
     ns="$1"
     shift
   fi
-  [ "$1" = "--" ] && shift
+  [ "${1:-}" = "--" ] && shift
 
-  if [ -z "$env_var" ] || [ -z "$key" ] || [ -z "$1" ]; then
+  if [ -z "$env_var" ] || [ -z "$key" ] || [ -z "${1:-}" ]; then
     echo "Usage: with_secret ENV_VAR=key [namespace] -- command [args...]" >&2
     return 1
   fi

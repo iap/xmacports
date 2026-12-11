@@ -87,12 +87,23 @@ fi
 # own upstream is unreliable here: it records wherever it was last pushed,
 # which is exactly the value a mis-push corrupts.
 default_branch=""
-for b in main master trunk; do
-  if git show-ref --verify --quiet "refs/heads/$b"; then
-    default_branch="$b"
+# The remote's HEAD is the real answer; the local name list is only a fallback
+# for a checkout where no remote HEAD is set. A default branch named develop
+# used to make the mirror guard exit 0 with the policy unevaluated.
+for _r in $(git remote); do
+  if _h=$(git symbolic-ref --quiet --short "refs/remotes/$_r/HEAD" 2> /dev/null); then
+    default_branch=${_h#"$_r"/}
     break
   fi
 done
+if [ -z "$default_branch" ]; then
+  for b in main master trunk; do
+    if git show-ref --verify --quiet "refs/heads/$b"; then
+      default_branch="$b"
+      break
+    fi
+  done
+fi
 [ -n "$default_branch" ] || exit 0
 
 authoritative=$(git config "branch.$default_branch.remote" 2> /dev/null || true)

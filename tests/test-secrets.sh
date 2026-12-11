@@ -211,6 +211,27 @@ check "a pre-existing EXIT trap survives _sops_encrypt" bash -c '
     *) exit 1 ;;
   esac
 '
+check "the decrypted cache is dropped when the store changes" bash -c '
+  source "$DOTFILES_ROOT/shared/secrets.sh"
+  _enc="$(mktemp)"
+  _SECRETS_ENC_FILE="$_enc"
+  printf "one" > "$_enc"
+  _sops_decrypt() { printf "v1"; }
+  [ "$(_secrets_cache_get)" = "v1" ] || exit 1
+  sleep 1
+  printf "two" > "$_enc"
+  _sops_decrypt() { printf "v2"; }
+  [ "$(_secrets_cache_get)" = "v2" ] || exit 2
+  rm -f "$_enc"
+'
+check "with_secret with no command after -- reports usage under set -u" bash -c '
+  set -u
+  source "$DOTFILES_ROOT/shared/secrets.sh"
+  out=$(with_secret FOO=bar -- 2>&1)
+  rc=$?
+  [ "$rc" -eq 1 ] || exit 1
+  case "$out" in *Usage*) exit 0 ;; *) exit 2 ;; esac
+'
 if [ -n "$_LOCKDIR_BACKUP" ]; then
   mv -f "$_LOCKDIR_BACKUP" "${XDG_RUNTIME_DIR:-/tmp}/.dotfiles-secrets-encrypt.lockdir"
 fi

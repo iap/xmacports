@@ -59,6 +59,7 @@ cleanup_7d() {
     log "Pruning ZSH history: $ZSH_HISTORY"
     tmpfile=$(mktemp "${ZSH_HISTORY}.tmp.XXXXXX")
     awk -v cutoff="$CUTOFF" '
+      BEGIN { keep = 1 }
       /^: [0-9]+:/ {
         split($2, a, ":");
         ts = a[1] + 0;
@@ -78,6 +79,7 @@ cleanup_7d() {
     log "Pruning Bash history: $BASH_HISTORY"
     tmpfile=$(mktemp "${BASH_HISTORY}.tmp.XXXXXX")
     awk -v cutoff="$CUTOFF" '
+      BEGIN { keep = 1 }
       /^#[0-9]+$/ { ts = substr($0,2) + 0; keep = (ts >= cutoff); if (keep) print; next }
       { if (keep) print }
     ' "$BASH_HISTORY" > "$tmpfile"
@@ -173,9 +175,12 @@ cleanup_zsh() {
   echo
 
   if [[ "$force_mode" != true ]]; then
-    read -p "Proceed with ZSH cleanup? (y/N): " -n 1 -r
+    # read returns 1 on EOF (closed stdin, cron, a piped run) and set -e would
+    # abort the whole script - after some files were already removed. An
+    # unanswered prompt means "no".
+    read -p "Proceed with ZSH cleanup? (y/N): " -n 1 -r || true
     echo
-    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+    if [[ ! ${REPLY:-} =~ ^[Yy]$ ]]; then
       echo "ZSH cleanup cancelled."
       log "CANCELLED: User cancelled ZSH cleanup"
       return 0

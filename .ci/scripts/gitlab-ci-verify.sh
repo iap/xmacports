@@ -37,11 +37,19 @@ CHECK_COVERAGE=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --branch)
-      BRANCH="${2:-}"
+      [ $# -ge 2 ] || {
+        echo "ERROR: --branch needs a value" >&2
+        exit 2
+      }
+      BRANCH="$2"
       shift 2
       ;;
     --status)
-      STATUS="${2:-}"
+      [ $# -ge 2 ] || {
+        echo "ERROR: --status needs a value" >&2
+        exit 2
+      }
+      STATUS="$2"
       shift 2
       ;;
     --no-coverage)
@@ -77,8 +85,23 @@ echo "GitLab CI pipeline status for $BRANCH"
 if [ -n "${CI_API_V4_URL:-}" ]; then
   API_BASE="$CI_API_V4_URL"
 else
-  # Derive from git remote: git@host:path.git → https://host/api/v4
-  _remote_host="$(git -C "$DOTFILES_ROOT" remote get-url origin 2> /dev/null | sed -E 's|^.*@([^:/]+).*$|\1|' || true)"
+  # Derive the host from the origin URL. Both forms are supported:
+  #   scp-like  git@host:path.git        https  https://[user@]host/path.git
+  # The old sed only understood the scp form, so an https origin produced
+  # https://https://gitlab.com/.../api/v4 and every API call failed.
+  _remote_url="$(git -C "$DOTFILES_ROOT" remote get-url origin 2> /dev/null || true)"
+  _remote_host=""
+  case "$_remote_url" in
+    *://*)
+      _remote_host="${_remote_url#*://}"
+      _remote_host="${_remote_host%%/*}"
+      _remote_host="${_remote_host##*@}"
+      ;;
+    *@*:*)
+      _remote_host="${_remote_url#*@}"
+      _remote_host="${_remote_host%%:*}"
+      ;;
+  esac
   [ -n "${_remote_host:-}" ] || _remote_host="gitlab.com"
   API_BASE="https://${_remote_host}/api/v4"
 fi
