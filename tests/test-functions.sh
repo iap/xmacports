@@ -310,6 +310,23 @@ check "sysinfo alias is generic" bash -c '
 '
 echo
 
+# The env.d module must add each existing directory exactly once and skip the
+# missing ones. The old guard tested only ~/.local/bin, so with it absent the
+# module prepended all three paths, existing or not, after platform.sh deduped.
+check "user-local-bin adds only existing dirs, once each" bash -c '
+  HOME="$(mktemp -d)"
+  mkdir -p "$HOME/bin"
+  # An earlier check may have loaded the module into the parent environment.
+  unset DOTFILES_USER_LOCAL_BIN_LOADED
+  PATH=/usr/bin:/bin
+  source "'"$DOTFILES"'/shared/platform.sh"
+  source "'"$DOTFILES"'/.config/env.d/user-local-bin.sh"
+  case ":$PATH:" in *":$HOME/bin:"*) ;; *) exit 1 ;; esac
+  [ "$(printf "%s\n" "$PATH" | tr ":" "\n" | grep -cx "$HOME/bin")" -eq 1 ] || exit 2
+  case ":$PATH:" in *"$HOME/.local/bin:"*) exit 3 ;; esac
+  rm -rf "$HOME"
+'
+
 TOTAL=$((PASSED + FAILED))
 echo "────────────────────────────────"
 echo "Total: $TOTAL  Passed: $PASSED  Failed: $FAILED"
