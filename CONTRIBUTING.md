@@ -30,7 +30,8 @@ has one clear owner:
 - `.config/env.d/foundry.sh` — optional Ethereum development wrappers
 - `shared/functions.sh`, `shared/aliases.sh` — cross-shell helpers
 - `shared/secrets.sh` — on-demand secret access
-- `.zshrc.d/prompt.sh` — zsh-only prompt formatting
+- `.zshrc.d/` — user drop-in directory (repo ships none; prompt lives in
+  `shared/prompt.sh`)
 - `bin/` — small user-facing helpers
 - `scripts/` — verification, maintenance, cleanup
 - `.ci/` — GitLab CI pipeline definition
@@ -61,7 +62,7 @@ shared/functions.sh -> shared/secrets.sh
 shared/aliases.sh
 shared/prompt.sh
 .config/env.d/*.sh   (proxy, foundry, user-local-bin)
-.zshrc.d/prompt.sh   (zsh only)
+.zshrc.d/*.sh        (zsh drop-ins, only if the directory exists)
 ~/.profile.local     (loaded exactly once per session)
 ```
 
@@ -411,6 +412,12 @@ git rebase --exec 'git commit --amend --no-edit -S' origin/main
 GitLab push rules (`reject_unsigned_commits`) are the server-side equivalent and
 would be the better long-term answer, but they are not available on this
 project's plan — which is why this job exists.
+
+**Historic exception.** Three pre-gate commits on `main` (`5375530`, `c7d9a37`,
+`91f7068`) carry `%G?=B` (bad signature — the signing key was unavailable when
+they landed). They are ancestors of `main`, outside every MR range, and
+published history is never rewritten here, so they stay as-is. The gate only
+judges `origin/main..HEAD` of an MR; a `B` there still fails.
 
 ## Attribution
 

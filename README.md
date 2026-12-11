@@ -64,7 +64,7 @@ is restricted to system packages (`git`, `gpg`, `coreutils`).
 | `.profile` | POSIX shared base for every login shell |
 | `.bash_profile`, `.bashrc` | bash entrypoints |
 | `.zprofile`, `.zshrc` | zsh entrypoints |
-| `.zshrc.d/` | zsh-only prompt and helpers |
+| `.zshrc.d/` | User zsh drop-ins (not shipped; sourced only if present) |
 | `shared/` | Cross-shell functions, aliases, prompt, secrets |
 | `shared/platform.sh` | XDG defaults, `PATH` assembly, GPG agent discovery |
 | `.config/env.d/` | Optional env modules (proxy, foundry, user-local-bin) |

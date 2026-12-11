@@ -56,8 +56,8 @@ macOS and Linux.
                     └── shared/functions.sh
                           └── shared/secrets.sh
                     └── shared/aliases.sh
-              └── .zshrc.d/prompt.sh (zsh-only prompt)
               └── .config/env.d/*.sh (optional)
+              └── .zshrc.d/*.sh (user drop-ins, if present)
 ```
 
 ### Key invariants
@@ -81,7 +81,7 @@ macOS and Linux.
 | `shared/aliases.sh` | Aliases | Cross-shell aliases and secret hygiene |
 | `shared/secrets.sh` | Secrets | On-demand secret access via `secret()`, `with_secret()` |
 | `shared/prompt.sh` | Prompt | Cross-shell prompt core (color-free) |
-| `.zshrc.d/prompt.sh` | Prompt | Zsh-specific prompt renderer |
+| `.zshrc.d/*.sh` | Prompt | User zsh drop-ins (repo ships none; prompt core is `shared/prompt.sh`) |
 | `scripts/` | Maintenance | Verification, audit, CI, secret management |
 | `.githooks/` | Git safety | pre-commit (secrets), commit-msg (attribution), pre-push (branch guard) |
 | `.ci/` | CI/CD | GitLab pipeline definition and verification scripts |
