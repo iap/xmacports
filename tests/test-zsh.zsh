@@ -76,7 +76,7 @@ echo
 echo "3. Environment built under zsh"
 check "XDG_CONFIG_HOME set" [ -n "${XDG_CONFIG_HOME:-}" ]
 check "PATH built and non-empty" [ -n "${PATH:-}" ]
-# mise is optional (per MANUAL.md). platform.sh only prepends shims when mise
+# mise is optional: platform.sh only prepends shims when mise
 # exists, so assert shims are present ONLY if mise is installed; a mise-less
 # environment with no shim dir is the expected, correct state — not a failure.
 if command -v mise > /dev/null 2>&1; then
